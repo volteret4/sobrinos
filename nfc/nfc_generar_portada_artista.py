@@ -243,7 +243,7 @@ def _lastfm_photo(artist_name: str) -> Optional[Image.Image]:
         return None
     try:
         url = (
-            "https://ws.audioscrobbler.com/2.0/"
+            os.environ.get("LASTFM_API_URL", "http://192.168.1.133:8770/2.0/") +
             f"?method=artist.getinfo&artist={quote(artist_name)}"
             f"&api_key={api_key}&format=json"
         )

@@ -1015,7 +1015,7 @@ class ArtistImageFetcher:
             return None
         try:
             url = (
-                "https://ws.audioscrobbler.com/2.0/"
+                os.environ.get("LASTFM_API_URL", "http://192.168.1.133:8770/2.0/") +
                 f"?method=artist.getinfo&artist={quote(album_info.artist)}"
                 f"&api_key={api_key}&format=json"
             )

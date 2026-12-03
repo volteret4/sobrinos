@@ -282,7 +282,7 @@ class ImageFinder:
 
             # Last.fm requiere API key, implementación básica sin key
             # En un entorno real, se necesitaría registrar para obtener una API key
-            url = "http://ws.audioscrobbler.com/2.0/"
+            url = os.environ.get("LASTFM_API_URL", "http://192.168.1.133:8770/2.0/")
             params = {
                 'method': 'album.getinfo',
                 'artist': artist,

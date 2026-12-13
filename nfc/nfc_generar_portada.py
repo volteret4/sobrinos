@@ -42,6 +42,8 @@ except ImportError:
 
 try:
     import musicbrainzngs
+    musicbrainzngs.set_hostname(os.environ.get("MB_PROXY", "127.0.0.1:8800"), use_https=False)  # mb_proxy
+    musicbrainzngs.set_rate_limit(False)  # el ritmo lo pone mb_proxy
     # Silenciar los warnings innecesarios de musicbrainzngs
     musicbrainzngs.set_useragent("AlbumCardGenerator", "1.0", "https://github.com/example/album-card-generator")
 

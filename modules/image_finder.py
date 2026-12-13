@@ -8,11 +8,14 @@ import requests
 from typing import Optional, Dict, Any
 import time
 import urllib.parse
+import os
 
 logger = logging.getLogger(__name__)
 
 try:
     import musicbrainzngs
+    musicbrainzngs.set_hostname(os.environ.get("MB_PROXY", "127.0.0.1:8800"), use_https=False)  # mb_proxy
+    musicbrainzngs.set_rate_limit(False)  # el ritmo lo pone mb_proxy
     musicbrainzngs.set_useragent("AlbumWebGenerator", "1.0", "https://github.com/example/album-web-generator")
     HAS_MUSICBRAINZ = True
 except ImportError:

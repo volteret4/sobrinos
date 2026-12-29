@@ -1,6 +1,8 @@
-## NFC Music Player
+# NFC Music Player
 
 Con este proyecto podrás:
+
+**[Instalación](#instalación)** · **[Uso](#uso)** · [Documentación](https://volteret4.github.io/docs/proyectos/sobrinos/)
 
 - Preparar una tarjeta NFC asociandola con un disco específico.
 - Hacer que tu reproductor de música reproduzca un disco concreto al escanearla
@@ -16,6 +18,14 @@ Con este proyecto podrás:
 - Python y varios paquetes incluidos en `requirements.txt`.
 
 ## Instalación
+
+```bash
+git clone https://github.com/volteret4/sobrinos.git && cd sobrinos
+```
+
+```bash
+pip install -r requirements.txt
+```
 
 Esto instala los paquetes necesarios para el uso del chip ACR122U en distro basada en debian
 

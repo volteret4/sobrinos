@@ -42,6 +42,9 @@ except ImportError:
     MutagenFile = None
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+import base_propia  # noqa: E402  (bases propias por mb_proxy, antes que Internet)
+
 logger = logging.getLogger(__name__)
 
 # ── Dimensiones ──────────────────────────────────────────────────────────────
@@ -190,6 +193,21 @@ def scan_artist_folder(artist_path: Path) -> ArtistInfo:
 # ── Foto del artista ──────────────────────────────────────────────────────────
 def fetch_artist_photo(artist_name: str) -> Tuple[Optional[Image.Image], str]:
     """Returns (photo_image, wikipedia_url). Tries Wikipedia search, then Last.fm."""
+    ficha = base_propia.artista(artist_name)
+    own_wiki = base_propia.enlace(ficha, 'wikipedia') or ""
+    for src in base_propia.enlaces(ficha, 'foto_local', 'foto')[:4]:
+        try:
+            raw = src
+            if src.startswith("http"):
+                resp = requests.get(src, timeout=8, headers={"User-Agent": "SobrinosNFC/1.0"})
+                resp.raise_for_status()
+                raw = io.BytesIO(resp.content)
+            photo = Image.open(raw).convert("RGB")
+            logger.info("✓ Foto del artista desde las bases propias")
+            return photo, own_wiki or _wikipedia_photo(artist_name)[1]
+        except Exception as e:
+            logger.debug(f"Foto propia no disponible ({src}): {e}")
+
     logger.info(f"Buscando foto de '{artist_name}' en Wikipedia...")
     photo, wiki_url = _wikipedia_photo(artist_name)
     if photo:

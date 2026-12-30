@@ -11,6 +11,7 @@ import urllib.parse
 import re
 import unicodedata
 from .database_manager import DatabaseManager
+from . import base_propia
 import os
 
 
@@ -116,6 +117,11 @@ class LinkFinder:
         if self.db_manager:
             db_links = self._search_database_links(artist, album)
             all_links.update(db_links)
+
+        # 1b. Lo que saben el resto de bases propias (mb_proxy)
+        for category, links in self._search_own_links(artist, album).items():
+            for link_type, link in links.items():
+                all_links.setdefault(category, {}).setdefault(link_type, link)
 
         # 2. Construir enlaces verificando existencia (sin búsquedas)
         constructed_links = self._construct_verified_links(artist, album)
@@ -295,6 +301,23 @@ class LinkFinder:
         except Exception as e:
             logger.warning(f"Error verificando RateYourMusic para {artist}: {e}")
             return {}
+
+    def _search_own_links(self, artist: str, album: str) -> Dict[str, Dict[str, str]]:
+        """Enlaces del artista y del álbum en las bases propias, a través de mb_proxy"""
+        names = {'spotify': 'spotify', 'discogs': 'discogs', 'rym': 'rateyourmusic', 'wikipedia': 'wikipedia',
+                 'bandcamp': 'bandcamp', 'lastfm': 'lastfm', 'deezer': 'deezer'}
+        organized: Dict[str, Dict[str, str]] = {}
+        for prefix, who, ficha in (('', artist, base_propia.artista(artist)),
+                                   ('album_', album, base_propia.disco(artist, album))):
+            for own_type, link_type in names.items():
+                url = base_propia.enlace(ficha, own_type)
+                if url:
+                    organized.setdefault(self._categorize_link(link_type), {})[prefix + link_type] = {
+                        'url': url,
+                        'title': f"{who} en {link_type.title()}",
+                        'source': 'database'
+                    }
+        return organized
 
     def _search_database_links(self, artist: str, album: str) -> Dict[str, Dict[str, str]]:
         """

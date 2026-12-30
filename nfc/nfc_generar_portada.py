@@ -76,6 +76,9 @@ except ImportError:
 
 # Configuración de logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+import base_propia  # noqa: E402  (bases propias por mb_proxy, antes que Internet)
+
 logger = logging.getLogger(__name__)
 
 # Constantes de diseño (en píxeles a 300 DPI)
@@ -371,6 +374,11 @@ class QRLinkGenerator:
         try:
             logger.info(f"Buscando Wikipedia para: {artist_name}")
 
+            # Primero las bases propias
+            own = base_propia.enlace(base_propia.artista(artist_name), 'wikipedia')
+            if own:
+                return own
+
             # Primero intentar con MusicBrainz/Wikidata si tenemos MBID
             if artist_mbid:
                 mb_wikipedia = QRLinkGenerator.get_wikipedia_from_musicbrainz(artist_mbid)
@@ -660,7 +668,12 @@ class MusicBrainzEnricher:
     """Enriquece la información del álbum usando MusicBrainz"""
 
     def enrich_album_info(self, album_info: AlbumInfo) -> AlbumInfo:
-        """Enriquece la información del álbum"""
+        """Enriquece la información del álbum: bases propias primero, MusicBrainz solo si no lo tienen"""
+
+        own = self._from_own_databases(album_info)
+        if own:
+            QRLinkGenerator.generate_qr_links(own)
+            return own
 
         # Intentar con MBID primero
         if album_info.mbid:
@@ -682,6 +695,23 @@ class MusicBrainzEnricher:
             logger.warning("No se pudo enriquecer la información desde MusicBrainz")
 
         return album_info
+
+    def _from_own_databases(self, album_info: AlbumInfo) -> Optional[AlbumInfo]:
+        """Ficha con lo que ya saben las bases propias (mb_proxy); None si les falta la fecha original o el MBID"""
+        d = base_propia.disco(album_info.artist, album_info.album)
+        mbid = album_info.mbid or next(iter(d.get('releases') or []), "")
+        if not d.get('fecha') or d.get('aproximada') or d.get('ambiguo') or not mbid:
+            return None
+        logger.info("Datos del disco encontrados en las bases propias")
+        own = AlbumInfo()
+        own.artist, own.album, own.tracks = album_info.artist, album_info.album, album_info.tracks
+        own.date = album_info.date or d['fecha']
+        own.label = album_info.label or d.get('sello') or ""
+        own.genres = d.get('generos') or album_info.genres
+        own.mbid = mbid
+        own.artist_mbid = album_info.artist_mbid or base_propia.artista(album_info.artist).get('mbid') or ""
+        own.cover_art_url = base_propia.enlace(d, 'portada') or f"https://coverartarchive.org/release/{mbid}/front"
+        return own
 
     def _get_info_by_mbid(self, album_info: AlbumInfo) -> Optional[AlbumInfo]:
         """Obtiene información usando el MBID"""
@@ -796,14 +826,14 @@ class CoverArtDownloader:
 
         cover_image = None
 
-        # Intentar desde Cover Art Archive si tenemos MBID
-        if album_info.cover_art_url:
-            cover_image = self._download_from_url(album_info.cover_art_url)
-
-        # Buscar archivo de imagen en la carpeta si no se descargó
-        if not cover_image and album_info.tracks:
+        # Primero la imagen de la propia carpeta
+        if album_info.tracks:
             folder_path = Path(album_info.tracks[0]['file']).parent
             cover_image = self._find_local_cover(folder_path)
+
+        # Si no hay, la de las bases propias o Cover Art Archive
+        if not cover_image and album_info.cover_art_url:
+            cover_image = self._download_from_url(album_info.cover_art_url)
 
         # Crear portada por defecto si no se encontró ninguna
         if not cover_image:

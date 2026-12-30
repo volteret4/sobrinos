@@ -10,6 +10,8 @@ import time
 import urllib.parse
 import os
 
+from . import base_propia
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -87,22 +89,29 @@ class ImageFinder:
 
         logger.info(f"Buscando imagen del álbum: {artist} - {album}")
 
-        # Intentar diferentes fuentes
-        image_info = None
+        # 1. Bases propias (mb_proxy): carátula en disco o URL ya conocida
+        image_info = self._own_image(base_propia.disco(artist, album), 'portada_local', 'portada')
 
-        # 1. MusicBrainz Cover Art Archive
-        image_info = self._search_musicbrainz_album(artist, album)
+        # 2. MusicBrainz Cover Art Archive
+        if not image_info:
+            image_info = self._search_musicbrainz_album(artist, album)
 
-        # 2. Si no se encuentra, intentar con Last.fm
+        # 3. Si no se encuentra, intentar con Last.fm
         if not image_info:
             image_info = self._search_lastfm_album(artist, album)
 
-        # 3. Como último recurso, buscar en Discogs
+        # 4. Como último recurso, buscar en Discogs
         if not image_info:
             image_info = self._search_discogs_album(artist, album)
 
         self.cache[cache_key] = image_info
         return image_info
+
+    @staticmethod
+    def _own_image(ficha: dict, *tipos: str) -> Optional[Dict[str, str]]:
+        """Imagen que ya conocen las bases propias, o None"""
+        url = base_propia.enlace(ficha, *tipos)
+        return {'url': url, 'source': 'database'} if url else None
 
     def find_artist_image(self, artist: str, db_manager=None) -> Optional[Dict[str, str]]:
         """
@@ -128,11 +137,10 @@ class ImageFinder:
                 self.cache[cache_key] = db_image
                 return db_image
 
-        # 2. Intentar diferentes fuentes
-        image_info = None
+        # 2. El resto de bases propias (mb_proxy)
+        image_info = self._own_image(base_propia.artista(artist), 'foto_local', 'foto')
 
-        # MusicBrainz
-        image_info = self._search_musicbrainz_artist(artist)
+        # MusicBrainz no tiene fotos de artistas: no se le pregunta
 
         # Last.fm
         if not image_info:
@@ -247,34 +255,6 @@ class ImageFinder:
 
         except Exception as e:
             logger.warning(f"Error buscando en MusicBrainz: {e}")
-
-        return None
-
-    def _search_musicbrainz_artist(self, artist: str) -> Optional[Dict[str, str]]:
-        """Buscar imagen del artista en MusicBrainz"""
-        if not HAS_MUSICBRAINZ:
-            logger.debug("MusicBrainz no disponible, saltando búsqueda")
-            return None
-
-        try:
-            self._rate_limit()
-
-            # Buscar artista en MusicBrainz
-            result = musicbrainzngs.search_artists(artist=artist, limit=1)
-
-            if result['artist-list']:
-                artist_data = result['artist-list'][0]
-                artist_id = artist_data['id']
-
-                # MusicBrainz no tiene imágenes de artistas directamente
-                # Pero podemos obtener el MBID para usar en otras APIs
-                return {
-                    'mbid': artist_id,
-                    'source': 'MusicBrainz'
-                }
-
-        except Exception as e:
-            logger.warning(f"Error buscando artista en MusicBrainz: {e}")
 
         return None
 
